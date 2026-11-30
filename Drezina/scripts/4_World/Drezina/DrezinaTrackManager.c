@@ -36,7 +36,6 @@ class DrezinaTrackManager extends Managed
 	void ServerInit()
 	{
 		DrezinaSettings.Load();
-		DrezinaAdmins.Load();
 		LoadTracks();
 		GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(ServerTick, 250, true);
 	}
@@ -484,7 +483,7 @@ class DrezinaTrackManager extends Managed
 	{
 		Print("[Drezina] msg: " + text);
 		// обычным игрокам мод ничего не пишет (без подсказок) — сообщения видят только админы
-		if (!identity || !DrezinaAdmins.IsAdmin(identity))
+		if (!identity || !DrezinaVppAdmin.IsAdmin(identity))
 			return;
 		NotificationSystem.SendNotificationToPlayerIdentityExtended(identity, 6, "Дрезина", text);
 		Object target = identity.GetPlayer();
@@ -494,9 +493,9 @@ class DrezinaTrackManager extends Managed
 
 	void ServerOnAdminCommand(PlayerIdentity sender, string text)
 	{
-		if (!DrezinaAdmins.IsAdmin(sender))
+		if (!DrezinaVppAdmin.IsAdmin(sender))
 		{
-			Notify(sender, "Нет прав: ваш Steam ID не в admins.json");     // (не админу не показывается — только в лог)
+			Notify(sender, "Нет прав: нужно право Drezina:Admin в VPP");     // (не админу не показывается — только в лог)
 			return;
 		}
 		PlayerBase admin = PlayerBase.Cast(sender.GetPlayer());
@@ -735,8 +734,7 @@ class DrezinaTrackManager extends Managed
 					DespawnTrackObjects(rid);
 				m_Tracks.Clear();
 				DrezinaSettings.Load();
-				DrezinaAdmins.Load();
-				LoadTracks();
+						LoadTracks();
 				// разошлём всем заново
 				array<Man> players = new array<Man>;
 				GetGame().GetPlayers(players);

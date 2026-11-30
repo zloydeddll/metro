@@ -24,7 +24,6 @@ class DrezinaConst
 	static const string PROFILE_DIR    = "$profile:Drezina";
 	static const string TRACKS_FILE    = "$profile:Drezina/tracks.json";
 	static const string SETTINGS_FILE  = "$profile:Drezina/settings.json";
-	static const string ADMINS_FILE    = "$profile:Drezina/admins.json";
 
 	static const string CHAT_PREFIX    = "/rail";
 	static const string METRO_PREFIX   = "/metro";
@@ -102,64 +101,4 @@ class DrezinaSettings
 	}
 }
 
-// Админы: свой список ($profile:Drezina/admins.json, Steam64 ID) и суперадмины VPP Admin Tools.
-class DrezinaAdmins
-{
-	ref array<string> Admins = new array<string>;
-
-	static ref DrezinaAdmins s_Instance;
-
-	static void Load()
-	{
-		LoadVpp();
-		s_Instance = new DrezinaAdmins();
-		if (!FileExist(DrezinaConst.PROFILE_DIR))
-			MakeDirectory(DrezinaConst.PROFILE_DIR);
-
-		if (FileExist(DrezinaConst.ADMINS_FILE))
-		{
-			JsonFileLoader<DrezinaAdmins>.JsonLoadFile(DrezinaConst.ADMINS_FILE, s_Instance);
-		}
-		else
-		{
-			s_Instance.Admins.Insert("76561190000000000");
-			JsonFileLoader<DrezinaAdmins>.JsonSaveFile(DrezinaConst.ADMINS_FILE, s_Instance);
-		}
-	}
-
-	// суперадмины VPP Admin Tools (тот же список, что у админки сервера): Steam64 ID по одному в строке
-	static const string VPP_SUPERADMINS = "$profile:VPPAdminTools/Permissions/SuperAdmins/SuperAdmins.txt";
-	static ref array<string> s_Vpp;
-
-	static void LoadVpp()
-	{
-		s_Vpp = new array<string>;
-		if (!FileExist(VPP_SUPERADMINS))
-			return;
-		FileHandle fh = OpenFile(VPP_SUPERADMINS, FileMode.READ);
-		if (!fh)
-			return;
-		string line;
-		while (FGets(fh, line) >= 0)
-		{
-			line = line.Trim();
-			if (line != "" && line.IndexOf("//") != 0)
-				s_Vpp.Insert(line);
-			line = "";
-		}
-		CloseFile(fh);
-		Print("[Drezina] админы из VPP Admin Tools: " + s_Vpp.Count());
-	}
-
-	static bool IsAdmin(PlayerIdentity identity)
-	{
-		if (!identity)
-			return false;
-		if (!s_Instance)
-			Load();
-		if (!s_Vpp)
-			LoadVpp();
-		string id = identity.GetPlainId();
-		return s_Instance.Admins.Find(id) != -1 || s_Vpp.Find(id) != -1;
-	}
-}
+// Админы — из VPPAdminTools: право Drezina:Admin (DrezinaVppAdmin, 4_World).

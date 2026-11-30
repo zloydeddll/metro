@@ -1,0 +1,509 @@
+// The «Metro» button of the VPPAdminTools panel (the way VPP's Example.c shows). The button needs the VPP
+// permission MenuDrezinaMetro; deleting a line needs Drezina:Admin (checked by the server).
+modded class VPPAdminHud
+{
+	override void DefineButtons()
+	{
+		super.DefineButtons();
+		InsertButton("MenuDrezinaMetro", "Metro", "Drezina/data/textures/drezina_vpp_icon_ca.paa", "Метро Drezina: линии на карте, их входы и пересечения, удаление линии");
+	}
+};
+
+// The metro lines (the data every client gets from the server, DrezinaMetroMap): the list of lines, the points
+// of the selected one (start, crossings in order, end) and a map with every line in its own colour.
+class MenuDrezinaMetro extends AdminHudSubMenu
+{
+	protected static const string DIR = "Drezina/gui/layouts/";
+	protected static const string TEX = "\\Drezina\\data\\textures\\";
+
+	protected bool m_Init;
+	protected Widget m_Content;
+	protected MapWidget m_Map;
+	protected TextListboxWidget m_LineList;
+	protected TextListboxWidget m_PointList;
+	protected TextWidget m_Info;
+	protected TextWidget m_Status;
+	protected ButtonWidget m_BtnLine;
+	protected ButtonWidget m_BtnAll;
+	protected ButtonWidget m_BtnReload;
+	protected ButtonWidget m_BtnDelete;
+
+	protected ref array<ref DrezinaMetroLine> m_Lines = new array<ref DrezinaMetroLine>();
+	protected ref array<ref DrezinaMetroCross> m_Cross = new array<ref DrezinaMetroCross>();
+	protected ref array<vector> m_PointPos = new array<vector>();
+	protected ref array<string> m_PointName = new array<string>();
+	protected int m_Ver = -1;
+	protected int m_Sel = -1;            // index in m_Lines
+	protected int m_LastRow = -2;
+	protected int m_LastPoint = -2;
+	protected bool m_HasFocus;
+	protected vector m_Focus;
+	protected string m_FocusName;
+	protected int m_DelArm;              // line waiting for the second press
+	protected float m_Redraw;
+
+	override void OnCreate(Widget RootW)
+	{
+		super.OnCreate(RootW);
+		M_SUB_WIDGET = CreateWidgets(DIR + "drezinavpp_window.layout");
+		M_SUB_WIDGET.SetHandler(this);
+		m_TitlePanel = M_SUB_WIDGET.FindAnyWidget("Header");
+		m_closeButton = ButtonWidget.Cast(M_SUB_WIDGET.FindAnyWidget("BtnClose"));
+		m_Content = M_SUB_WIDGET.FindAnyWidget("Content");
+
+		MkLabel("Линии метро", 0.0, 0.0, 0.36, 0.04);
+		m_LineList = MkList(0.0, 0.045, 0.36, 0.36);
+		m_Info = MkLabel("", 0.0, 0.41, 0.36, 0.05);
+		MkLabel("Точки линии (клик — показать на карте)", 0.0, 0.465, 0.36, 0.04);
+		m_PointList = MkList(0.0, 0.51, 0.36, 0.3);
+		m_BtnLine = MkButton("Вся линия", 0.0, 0.83, 0.177, 0.055);
+		m_BtnAll = MkButton("Всё метро", 0.183, 0.83, 0.177, 0.055);
+		m_BtnReload = MkButton("Обновить", 0.0, 0.895, 0.177, 0.055);
+		m_BtnDelete = MkButton("Удалить линию", 0.183, 0.895, 0.177, 0.055);
+
+		m_Map = MapWidget.Cast(Make("drezinavpp_map.layout", 0.37, 0.0, 0.63, 0.93));
+		if (m_Map)
+		{
+			PlayerBase me = PlayerBase.Cast(GetGame().GetPlayer());
+			m_Map.SetScale(0.5);
+			if (me)
+				m_Map.SetMapPos(me.GetPosition());
+		}
+		m_Status = MkLabel("", 0.37, 0.935, 0.63, 0.06);
+		if (m_Status)
+			m_Status.SetColor(ARGB(255, 233, 163, 61));
+
+		Load();
+		m_Init = true;
+	}
+
+	// ---------------------------------------------------------------- widget helpers
+
+	protected Widget Make(string file, float x, float y, float w, float h)
+	{
+		Widget wd = GetGame().GetWorkspace().CreateWidgets(DIR + file, m_Content);
+		if (!wd)
+			return null;
+		wd.SetPos(x, y);
+		wd.SetSize(w, h);
+		return wd;
+	}
+
+	protected TextWidget MkLabel(string text, float x, float y, float w, float h)
+	{
+		TextWidget t = TextWidget.Cast(Make("drezinavpp_label.layout", x, y, w, h));
+		if (t)
+			t.SetText(text);
+		return t;
+	}
+
+	protected ButtonWidget MkButton(string text, float x, float y, float w, float h)
+	{
+		ButtonWidget b = ButtonWidget.Cast(Make("drezinavpp_button.layout", x, y, w, h));
+		SetButtonText(b, text);
+		return b;
+	}
+
+	protected void SetButtonText(ButtonWidget b, string text)
+	{
+		if (!b)
+			return;
+		TextWidget t = TextWidget.Cast(b.FindAnyWidget("Label"));
+		if (t)
+			t.SetText(text);
+	}
+
+	protected TextListboxWidget MkList(float x, float y, float w, float h)
+	{
+		return TextListboxWidget.Cast(Make("drezinavpp_list.layout", x, y, w, h));
+	}
+
+	protected void Say(string text)
+	{
+		if (m_Status)
+			m_Status.SetText(text);
+	}
+
+	// ---------------------------------------------------------------- data
+
+	protected void Load()
+	{
+		m_Lines.Clear();
+		m_Cross.Clear();
+		m_Ver = DrezinaMetroMap.s_Version;
+		array<ref DrezinaMetroLine> lines = new array<ref DrezinaMetroLine>();
+		array<ref DrezinaMetroCross> cross = new array<ref DrezinaMetroCross>();
+		DrezinaMetroMap.CollectFull(lines, cross, 40.0);
+		// sorted by line number
+		foreach (DrezinaMetroLine l : lines)
+		{
+			int at = m_Lines.Count();
+			for (int k = 0; k < m_Lines.Count(); k++)
+			{
+				if (m_Lines[k].Id > l.Id)
+				{
+					at = k;
+					break;
+				}
+			}
+			m_Lines.InsertAt(l, at);
+		}
+		foreach (DrezinaMetroCross c : cross)
+			m_Cross.Insert(c);
+		FillLines();
+		FillPoints();
+		Redraw();
+	}
+
+	protected int Color(int index)
+	{
+		array<int> pal = {0xFFE04A3A, 0xFF3FA7E0, 0xFF58C24A, 0xFFE8B23A, 0xFFB063D8, 0xFF3AD0C0, 0xFFE87AB0, 0xFFC8C8C8};
+		return pal[index % pal.Count()];
+	}
+
+	protected string Grid(vector p)
+	{
+		int gx = p[0] / 100;
+		int gz = p[2] / 100;
+		return "кв. " + gx.ToStringLen(3) + " " + gz.ToStringLen(3);
+	}
+
+	protected string Km(float m)
+	{
+		if (m < 1000)
+			return Math.Round(m).ToString() + " м";
+		float km = Math.Round(m / 100) / 10;
+		return km.ToString() + " км";
+	}
+
+	protected string Kind(DrezinaMetroCross c)
+	{
+		if (c.Tee)
+			return "Т-развязка";
+		if (c.Ring)
+			return "кольцо";
+		return "два съезда";
+	}
+
+	// how far along the line a point lies (index of the nearest axis point)
+	protected int Along(DrezinaMetroLine l, vector p)
+	{
+		int best = 0;
+		float bestD = -1;
+		for (int i = 0; i < l.Axis.Count(); i++)
+		{
+			vector q = l.Axis[i];
+			float d = (q[0] - p[0]) * (q[0] - p[0]) + (q[2] - p[2]) * (q[2] - p[2]);
+			if (bestD < 0 || d < bestD)
+			{
+				bestD = d;
+				best = i;
+			}
+		}
+		return best;
+	}
+
+	protected void FillLines()
+	{
+		if (!m_LineList)
+			return;
+		m_LineList.ClearItems();
+		for (int i = 0; i < m_Lines.Count(); i++)
+		{
+			DrezinaMetroLine l = m_Lines[i];
+			int nx = 0;
+			foreach (DrezinaMetroCross c : m_Cross)
+			{
+				if (c.A == l.Id || c.B == l.Id)
+					nx++;
+			}
+			int r = m_LineList.AddItem("M" + l.Id + "   " + Km(l.LenM) + "   пересечений: " + nx, null, 0);
+			m_LineList.SetItemColor(r, 0, Color(i));
+		}
+		if (m_Sel >= m_Lines.Count())
+			m_Sel = -1;
+		if (m_Sel >= 0)
+			m_LineList.SelectRow(m_Sel);
+		m_LastRow = m_LineList.GetSelectedRow();
+		if (m_Lines.Count() == 0)
+			Say("Метро не построено");
+	}
+
+	protected void AddPoint(vector p, string name, int color)
+	{
+		m_PointPos.Insert(p);
+		m_PointName.Insert(name);
+		int r = m_PointList.AddItem(name + "  —  " + Grid(p), null, 0);
+		m_PointList.SetItemColor(r, 0, color);
+	}
+
+	protected void FillPoints()
+	{
+		if (!m_PointList)
+			return;
+		m_PointList.ClearItems();
+		m_PointPos.Clear();
+		m_PointName.Clear();
+		m_LastPoint = -1;
+		if (m_Sel < 0 || m_Sel >= m_Lines.Count())
+		{
+			if (m_Info)
+				m_Info.SetText("Выберите линию в списке");
+			return;
+		}
+		DrezinaMetroLine sl = m_Lines[m_Sel];
+		int white = ARGB(255, 235, 235, 235);
+		int accent = ARGB(255, 233, 163, 61);
+
+		string startName = "НАЧАЛО: вход A";
+		if (sl.JoinA > 0)
+			startName = "НАЧАЛО: примыкает к M" + sl.JoinA + " (Т-развязка)";
+		AddPoint(sl.A, startName, white);
+
+		// crossings in order along the line
+		array<DrezinaMetroCross> mine = new array<DrezinaMetroCross>();
+		array<int> order = new array<int>();
+		foreach (DrezinaMetroCross mc : m_Cross)
+		{
+			if (mc.A != sl.Id && mc.B != sl.Id)
+				continue;
+			if (mc.Tee && mc.B == sl.Id)
+				continue;   // its own joined end: already the start / end
+			int along = Along(sl, mc.Spot);
+			int at = order.Count();
+			for (int k = 0; k < order.Count(); k++)
+			{
+				if (order[k] > along)
+				{
+					at = k;
+					break;
+				}
+			}
+			order.InsertAt(along, at);
+			mine.InsertAt(mc, at);
+		}
+		foreach (DrezinaMetroCross xc : mine)
+		{
+			int other = xc.B;
+			if (other == sl.Id)
+				other = xc.A;
+			string xname = "ПЕРЕСЕЧЕНИЕ с M" + other + " (" + Kind(xc) + ")";
+			if (xc.Tee)
+				xname = "ПРИМЫКАЕТ M" + other + " (Т-развязка)";
+			AddPoint(xc.Spot, xname, accent);
+		}
+
+		string endName = "КОНЕЦ: вход B";
+		if (sl.JoinB > 0)
+			endName = "КОНЕЦ: примыкает к M" + sl.JoinB + " (Т-развязка)";
+		AddPoint(sl.B, endName, white);
+
+		if (m_Info)
+		{
+			string info = "M" + sl.Id + ": " + Km(sl.LenM) + ",  " + Grid(sl.A) + "  →  " + Grid(sl.B);
+			if (sl.Zone)
+				info += "  (тоннель в локации за картой)";
+			m_Info.SetText(info);
+		}
+	}
+
+	// ---------------------------------------------------------------- map
+
+	protected void Fit(array<vector> pts)
+	{
+		if (!m_Map || pts.Count() == 0)
+			return;
+		float x0 = pts[0][0];
+		float x1 = x0;
+		float z0 = pts[0][2];
+		float z1 = z0;
+		foreach (vector p : pts)
+		{
+			x0 = Math.Min(x0, p[0]);
+			x1 = Math.Max(x1, p[0]);
+			z0 = Math.Min(z0, p[2]);
+			z1 = Math.Max(z1, p[2]);
+		}
+		float size = Math.Max(x1 - x0, z1 - z0);
+		m_Map.SetScale(Math.Clamp(size * 1.6 / 15360.0, 0.05, 1.0));
+		m_Map.SetMapPos(Vector((x0 + x1) * 0.5, 0, (z0 + z1) * 0.5));
+	}
+
+	protected void FitLine()
+	{
+		if (m_Sel < 0 || m_Sel >= m_Lines.Count())
+		{
+			FitAll();
+			return;
+		}
+		Fit(m_Lines[m_Sel].Axis);
+	}
+
+	protected void FitAll()
+	{
+		array<vector> all = new array<vector>();
+		foreach (DrezinaMetroLine l : m_Lines)
+		{
+			foreach (vector p : l.Axis)
+				all.Insert(p);
+		}
+		Fit(all);
+	}
+
+	protected void Redraw()
+	{
+		if (!m_Map)
+			return;
+		m_Map.ClearUserMarks();
+		string dot = TEX + "drezina_map_dot_ca.paa";
+		string gate = TEX + "drezina_map_gate_ca.paa";
+		string cross = TEX + "drezina_map_cross_ca.paa";
+		for (int i = 0; i < m_Lines.Count(); i++)
+		{
+			DrezinaMetroLine l = m_Lines[i];
+			int color = Color(i);
+			if (m_Sel >= 0 && m_Sel != i)
+				color = (color & 0x00FFFFFF) | 0x80000000;
+			for (int k = 1; k < l.Axis.Count() - 1; k++)
+				m_Map.AddUserMark(l.Axis[k], "", color, dot);
+			if (l.JoinA <= 0)
+				m_Map.AddUserMark(l.A, "M" + l.Id + " начало", color, gate);
+			if (l.JoinB <= 0)
+				m_Map.AddUserMark(l.B, "M" + l.Id + " конец", color, gate);
+		}
+		foreach (DrezinaMetroCross c : m_Cross)
+			m_Map.AddUserMark(c.Spot, "M" + c.A + " × M" + c.B, ARGB(255, 235, 235, 235), cross);
+		if (m_HasFocus)
+			m_Map.AddUserMark(m_Focus, "► " + m_FocusName, ARGB(255, 233, 163, 61), "\\DZ\\gear\\navigation\\data\\map_viewpoint_ca.paa");
+		PlayerBase me = PlayerBase.Cast(GetGame().GetPlayer());
+		if (me)
+			m_Map.AddUserMark(me.GetPosition(), "Я", ARGB(255, 255, 255, 255), "\\DZ\\gear\\navigation\\data\\map_viewpoint_ca.paa");
+	}
+
+	override void HideBrokenWidgets(bool state)
+	{
+		if (m_Map)
+			m_Map.Show(!state);
+	}
+
+	// ---------------------------------------------------------------- update / input
+
+	override void OnUpdate(float timeslice)
+	{
+		super.OnUpdate(timeslice);
+		if (!m_Init || !IsSubMenuVisible())
+			return;
+
+		// new data from the server (a line built / deleted)
+		if (DrezinaMetroMap.s_Version != m_Ver)
+		{
+			int keepId = -1;
+			if (m_Sel >= 0 && m_Sel < m_Lines.Count())
+				keepId = m_Lines[m_Sel].Id;
+			m_Sel = -1;
+			Load();
+			for (int i = 0; i < m_Lines.Count(); i++)
+			{
+				if (m_Lines[i].Id == keepId)
+					m_Sel = i;
+			}
+			if (m_Sel < 0)
+				m_HasFocus = false;
+			FillLines();
+			FillPoints();
+			Redraw();
+		}
+
+		// a click on the lists (the selection is checked every frame)
+		int row = m_LineList.GetSelectedRow();
+		if (row != m_LastRow)
+		{
+			m_LastRow = row;
+			m_Sel = row;
+			m_HasFocus = false;
+			Disarm();
+			FillPoints();
+			FitLine();
+			Redraw();
+		}
+		int pr = m_PointList.GetSelectedRow();
+		if (pr != m_LastPoint)
+		{
+			m_LastPoint = pr;
+			if (pr >= 0 && pr < m_PointPos.Count())
+			{
+				m_HasFocus = true;
+				m_Focus = m_PointPos[pr];
+				m_FocusName = m_PointName[pr];
+				if (m_Map)
+				{
+					m_Map.SetScale(0.06);
+					m_Map.SetMapPos(m_Focus);
+				}
+				Say(m_FocusName + ": " + Grid(m_Focus) + "  (X " + Math.Round(m_Focus[0]) + ", Z " + Math.Round(m_Focus[2]) + ")");
+				Redraw();
+			}
+		}
+
+		m_Redraw += timeslice;
+		if (m_Redraw > 1)
+		{
+			m_Redraw = 0;
+			Redraw();
+		}
+	}
+
+	protected void Disarm()
+	{
+		m_DelArm = 0;
+		SetButtonText(m_BtnDelete, "Удалить линию");
+	}
+
+	override bool OnClick(Widget w, int x, int y, int button)
+	{
+		if (super.OnClick(w, x, y, button))
+			return true;
+		if (w == m_BtnLine)
+		{
+			m_HasFocus = false;
+			FitLine();
+			Redraw();
+			return true;
+		}
+		if (w == m_BtnAll)
+		{
+			m_HasFocus = false;
+			FitAll();
+			Redraw();
+			return true;
+		}
+		if (w == m_BtnReload)
+		{
+			Load();
+			Say("Линий: " + m_Lines.Count() + ", пересечений: " + m_Cross.Count());
+			return true;
+		}
+		if (w == m_BtnDelete)
+		{
+			if (m_Sel < 0 || m_Sel >= m_Lines.Count())
+			{
+				Say("Сначала выберите линию в списке");
+				return true;
+			}
+			int id = m_Lines[m_Sel].Id;
+			if (m_DelArm != id)
+			{
+				m_DelArm = id;
+				SetButtonText(m_BtnDelete, "Точно M" + id + "?");
+				Say("Удалить M" + id + " вместе с путём, входами и развязками? Нажмите ещё раз.");
+				return true;
+			}
+			Disarm();
+			// the same as /metro del <id>: the server checks Drezina:Admin and sends new data to everybody
+			DrezinaMetroMap.RequestDelete(id);
+			Say("M" + id + ": запрос на удаление отправлен");
+			return true;
+		}
+		return false;
+	}
+};

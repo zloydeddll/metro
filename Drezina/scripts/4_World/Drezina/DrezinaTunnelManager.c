@@ -2042,9 +2042,9 @@ class DrezinaTunnelManager
 
 	void ServerOnAdminCommand(PlayerIdentity sender, string text)
 	{
-		if (!DrezinaAdmins.IsAdmin(sender))
+		if (!DrezinaVppAdmin.IsAdmin(sender))
 		{
-			DrezinaTrackManager.Notify(sender, "Нет прав: ваш Steam ID не в admins.json");
+			DrezinaTrackManager.Notify(sender, "Нет прав: нужно право Drezina:Admin в VPP");
 			return;
 		}
 		PlayerBase admin = PlayerBase.Cast(sender.GetPlayer());
