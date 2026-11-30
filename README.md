@@ -1,4 +1,4 @@
-# Drezina — метро и мотодрезина для DayZ
+# Metro — метро и мотодрезина для DayZ
 
 ![обложка](docs/workshop_cover.png)
 
