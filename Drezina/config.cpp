@@ -14,8 +14,8 @@ class CfgMods
 	class Drezina
 	{
 		dir = "Drezina";
-		name = "Metro - rails, tunnels & hand car";
-		author = "grfgr";
+		name = "Metro";
+		author = "ZloyDed.dll";
 		type = "mod";
 		// другие моды (например, КПК) могут проверять наличие метро через #ifdef DREZINA
 		defines[] = {"DREZINA"};

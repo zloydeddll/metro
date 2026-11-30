@@ -1,11 +1,11 @@
 // Положите этот файл в корень папки мода: @Metro\mod.cpp (рядом с папками Addons и Keys).
 // Картинки — внутри Drezina.pbo (.paa из Drezina\data\textures\*.png, их делает convert_textures.bat).
-name = "Metro — метро и мотодрезина";
+name = "Metro";
 picture = "Drezina\data\textures\drezina_logo_co.paa";
 logo = "Drezina\data\textures\drezina_logo_small_co.paa";
 logoSmall = "Drezina\data\textures\drezina_logo_small_co.paa";
 logoOver = "Drezina\data\textures\drezina_logo_small_co.paa";
-tooltip = "Metro — метро и мотодрезина";
+tooltip = "Metro";
 overview = "Метро под картой: станции, тоннели, развязки со стрелками. Мотодрезина с модулями (лавочка или две бочки).";
 author = "ZloyDed.dll";
 action = "";
