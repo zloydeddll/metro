@@ -9,6 +9,13 @@ modded class MissionServer
 
 	void DrezinaServerInit()
 	{
+		// the VPP permissions once more (the button «Metro» is shown only when the server knows MenuDrezinaMetro)
+		if (GetPermissionManager())
+		{
+			GetPermissionManager().AddPermissionType({DrezinaVppAdmin.PERM_ADMIN});
+			GetPermissionManager().AddPermissionType({DrezinaVppAdmin.PERM_WINDOW});
+			Print("[Drezina] VPP permissions: " + DrezinaVppAdmin.PERM_ADMIN + ", " + DrezinaVppAdmin.PERM_WINDOW);
+		}
 		DrezinaTrackManager.Get().ServerInit();
 		DrezinaTunnelManager.Get().ServerInit(); // после путей: тоннель ссылается на свой путь
 

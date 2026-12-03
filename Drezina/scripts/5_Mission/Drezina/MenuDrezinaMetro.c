@@ -5,6 +5,7 @@ modded class VPPAdminHud
 	override void DefineButtons()
 	{
 		super.DefineButtons();
+		Print("[Drezina] VPP button Metro defined");
 		InsertButton("MenuDrezinaMetro", "Metro", "Drezina/data/textures/drezina_vpp_icon_ca.paa", "Метро Drezina: линии на карте, их входы и пересечения, удаление линии");
 	}
 };
