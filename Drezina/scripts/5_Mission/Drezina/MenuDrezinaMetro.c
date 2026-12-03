@@ -170,32 +170,32 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		return t;
 	}
 
+	// the text of a button is a separate label on top of it: text inside the button did not show in this window
+	protected ref map<ButtonWidget, TextWidget> m_BtnLabels = new map<ButtonWidget, TextWidget>();
+
 	protected ButtonWidget MkButton(string text, float x, float y, float w, float h)
 	{
 		ButtonWidget b = ButtonWidget.Cast(Make("drezinavpp_button.layout", x, y, w, h));
+		if (!b)
+			return null;
+		TextWidget label = TextWidget.Cast(Make("drezinavpp_btnlabel.layout", x, y, w, h));
+		if (label)
+			m_BtnLabels.Set(b, label);
 		SetButtonText(b, text);
 		return b;
 	}
-
-	protected static bool s_LabelWarned;
 
 	protected void SetButtonText(ButtonWidget b, string text)
 	{
 		if (!b)
 			return;
-		TextWidget t = TextWidget.Cast(b.FindAnyWidget("Label"));
-		if (t)
+		TextWidget label;
+		if (m_BtnLabels.Find(b, label) && label)
 		{
-			t.SetText(text);
+			label.SetText(text);
 			return;
 		}
-		// no label inside the button (seen with some builds): the button's own text
 		b.SetText(text);
-		if (!s_LabelWarned)
-		{
-			s_LabelWarned = true;
-			Print("[Drezina] !!! VPP Metro: no «Label» inside drezinavpp_button.layout, the button text is set on the button itself");
-		}
 	}
 
 	protected EditBoxWidget MkEdit(float x, float y, float w, float h)

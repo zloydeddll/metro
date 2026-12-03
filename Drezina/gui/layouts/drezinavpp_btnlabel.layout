@@ -1,0 +1,16 @@
+TextWidgetClass DrezinaVppBtnLabel {
+ ignorepointer 1
+ color 0.92 0.93 0.95 1
+ position 0 0
+ size 1 1
+ hexactpos 0
+ vexactpos 0
+ hexactsize 0
+ vexactsize 0
+ text ""
+ font "gui/fonts/sdf_MetronLight24"
+ "exact text" 1
+ "exact text size" 15
+ "text halign" center
+ "text valign" center
+}
