@@ -91,7 +91,6 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		float x1 = x0 + bw + 0.005;
 		float h = 0.046;
 		float fw = 0.07;
-		Box(x0, 0.0, 0.355, 0.47);
 		MkLabel("НОВАЯ ЛИНИЯ МЕТРО (точки ставятся там, где вы стоите)", x0, 0.0, 0.355, 0.04);
 		CmdButton("Вход A здесь", "/metro a", x0, 0.045, bw, h);
 		CmdButton("Выход B здесь", "/metro b", x1, 0.045, bw, h);
@@ -115,7 +114,6 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		SetEdit(m_EdTp, "a");
 		CmdButton("Телепорт (a, b, номер, x z)", "/metro tp {tp}", x1, 0.409, bw, h);
 
-		Box(x0, 0.49, 0.355, 0.43);
 		MkLabel("РЕЛЬСЫ НА ПОВЕРХНОСТИ", x0, 0.49, 0.355, 0.04);
 		CmdButton("Новый путь здесь", "/rail new", x0, 0.535, bw, h);
 		CmdButton("Точка здесь", "/rail add", x1, 0.535, bw, h);
@@ -140,7 +138,8 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 
 	// ---------------------------------------------------------------- widget helpers
 
-	// a thin frame around a block (list, map, text): drawn just outside the block, clicks pass through
+	// a thin rim behind a map: ONE panel a little bigger than the block (the engine caps how many widgets all
+	// mods together may create, a 5-widget frame per block ate that up)
 	protected void Box(float x, float y, float w, float h)
 	{
 		if (!m_Content)
@@ -148,8 +147,8 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		Widget b = GetGame().GetWorkspace().CreateWidgets(DIR + "drezinavpp_box.layout", m_Content);
 		if (!b)
 			return;
-		b.SetPos(x - 0.004, y - 0.006);
-		b.SetSize(w + 0.008, h + 0.012);
+		b.SetPos(x - 0.002, y - 0.003);
+		b.SetSize(w + 0.004, h + 0.006);
 	}
 
 	protected Widget Make(string file, float x, float y, float w, float h)
@@ -244,7 +243,6 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 
 	protected TextListboxWidget MkList(float x, float y, float w, float h)
 	{
-		Box(x, y, w, h);
 		return TextListboxWidget.Cast(Make("drezinavpp_list.layout", x, y, w, h));
 	}
 
