@@ -61,6 +61,7 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		m_BtnReload = MkButton("Обновить", 0.0, 0.895, 0.177, 0.055);
 		m_BtnDelete = MkButton("Удалить линию", 0.183, 0.895, 0.177, 0.055);
 
+		Box(0.37, 0.0, 0.63, 0.93);
 		m_Map = MapWidget.Cast(Make("drezinavpp_map.layout", 0.37, 0.0, 0.63, 0.93));
 		if (m_Map)
 		{
@@ -78,6 +79,18 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 	}
 
 	// ---------------------------------------------------------------- widget helpers
+
+	// a thin frame around a block (list, map, text): drawn just outside the block, clicks pass through
+	protected void Box(float x, float y, float w, float h)
+	{
+		if (!m_Content)
+			return;
+		Widget b = GetGame().GetWorkspace().CreateWidgets(DIR + "drezinavpp_box.layout", m_Content);
+		if (!b)
+			return;
+		b.SetPos(x - 0.004, y - 0.006);
+		b.SetSize(w + 0.008, h + 0.012);
+	}
 
 	protected Widget Make(string file, float x, float y, float w, float h)
 	{
@@ -115,6 +128,7 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 
 	protected TextListboxWidget MkList(float x, float y, float w, float h)
 	{
+		Box(x, y, w, h);
 		return TextListboxWidget.Cast(Make("drezinavpp_list.layout", x, y, w, h));
 	}
 
@@ -150,6 +164,12 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		}
 		foreach (DrezinaMetroCross c : cross)
 			m_Cross.Insert(c);
+		string listsOk = "нет";
+		if (m_LineList && m_PointList)
+			listsOk = "есть";
+		Print("[Drezina] окно Metro: линий " + m_Lines.Count() + ", пересечений " + m_Cross.Count() + ", данных с сервера " + DrezinaTunnelManager.Get().m_ClientTunnels.Count() + ", списки " + listsOk);
+		if (m_Lines.Count() > 0)
+			Say("Линий: " + m_Lines.Count() + ", пересечений: " + m_Cross.Count());
 		FillLines();
 		FillPoints();
 		Redraw();
