@@ -177,13 +177,25 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		return b;
 	}
 
+	protected static bool s_LabelWarned;
+
 	protected void SetButtonText(ButtonWidget b, string text)
 	{
 		if (!b)
 			return;
 		TextWidget t = TextWidget.Cast(b.FindAnyWidget("Label"));
 		if (t)
+		{
 			t.SetText(text);
+			return;
+		}
+		// no label inside the button (seen with some builds): the button's own text
+		b.SetText(text);
+		if (!s_LabelWarned)
+		{
+			s_LabelWarned = true;
+			Print("[Drezina] !!! VPP Metro: no «Label» inside drezinavpp_button.layout, the button text is set on the button itself");
+		}
 	}
 
 	protected EditBoxWidget MkEdit(float x, float y, float w, float h)
