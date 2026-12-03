@@ -40,6 +40,15 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 	protected vector m_Focus;
 	protected string m_FocusName;
 	protected int m_DelArm;              // line waiting for the second press
+	// building: buttons that send an admin command ("/metro a" ...); {x} in the command = the value of a field
+	protected ref array<Widget> m_CmdButtons = new array<Widget>();
+	protected ref array<string> m_CmdTexts = new array<string>();
+	protected EditBoxWidget m_EdMetroAuto;
+	protected EditBoxWidget m_EdDepth;
+	protected EditBoxWidget m_EdTp;
+	protected EditBoxWidget m_EdRailAuto;
+	protected EditBoxWidget m_EdRailId;
+	protected int m_MsgVer;
 	protected float m_Redraw;
 
 	override void OnCreate(Widget RootW)
@@ -51,18 +60,20 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		m_closeButton = ButtonWidget.Cast(M_SUB_WIDGET.FindAnyWidget("BtnClose"));
 		m_Content = M_SUB_WIDGET.FindAnyWidget("Content");
 
-		MkLabel("Линии метро", 0.0, 0.0, 0.36, 0.04);
-		m_LineList = MkList(0.0, 0.045, 0.36, 0.36);
-		m_Info = MkLabel("", 0.0, 0.41, 0.36, 0.05);
-		MkLabel("Точки линии (клик — показать на карте)", 0.0, 0.465, 0.36, 0.04);
-		m_PointList = MkList(0.0, 0.51, 0.36, 0.3);
-		m_BtnLine = MkButton("Вся линия", 0.0, 0.83, 0.177, 0.055);
-		m_BtnAll = MkButton("Всё метро", 0.183, 0.83, 0.177, 0.055);
-		m_BtnReload = MkButton("Обновить", 0.0, 0.895, 0.177, 0.055);
-		m_BtnDelete = MkButton("Удалить линию", 0.183, 0.895, 0.177, 0.055);
+		// left: lines and their points
+		MkLabel("Линии метро", 0.0, 0.0, 0.3, 0.04);
+		m_LineList = MkList(0.0, 0.045, 0.3, 0.36);
+		m_Info = MkLabel("", 0.0, 0.415, 0.3, 0.045);
+		MkLabel("Точки линии (клик — на карте)", 0.0, 0.465, 0.3, 0.04);
+		m_PointList = MkList(0.0, 0.51, 0.3, 0.3);
+		m_BtnLine = MkButton("Вся линия", 0.0, 0.83, 0.147, 0.055);
+		m_BtnAll = MkButton("Всё метро", 0.153, 0.83, 0.147, 0.055);
+		m_BtnReload = MkButton("Обновить", 0.0, 0.895, 0.147, 0.055);
+		m_BtnDelete = MkButton("Удалить линию", 0.153, 0.895, 0.147, 0.055);
 
-		Box(0.37, 0.0, 0.63, 0.93);
-		m_Map = MapWidget.Cast(Make("drezinavpp_map.layout", 0.37, 0.0, 0.63, 0.93));
+		// middle: the map
+		Box(0.31, 0.0, 0.32, 0.93);
+		m_Map = MapWidget.Cast(Make("drezinavpp_map.layout", 0.31, 0.0, 0.32, 0.93));
 		if (m_Map)
 		{
 			PlayerBase me = PlayerBase.Cast(GetGame().GetPlayer());
@@ -70,9 +81,58 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 			if (me)
 				m_Map.SetMapPos(me.GetPosition());
 		}
-		m_Status = MkLabel("", 0.37, 0.935, 0.63, 0.06);
+		m_Status = MkLabel("", 0.31, 0.935, 0.69, 0.06);
 		if (m_Status)
 			m_Status.SetColor(ARGB(255, 233, 163, 61));
+
+		// right: building (the commands of the chat; the points are put where you stand)
+		float x0 = 0.645;
+		float bw = 0.175;
+		float x1 = x0 + bw + 0.005;
+		float h = 0.046;
+		float fw = 0.07;
+		Box(x0, 0.0, 0.355, 0.47);
+		MkLabel("НОВАЯ ЛИНИЯ МЕТРО (точки ставятся там, где вы стоите)", x0, 0.0, 0.355, 0.04);
+		CmdButton("Вход A здесь", "/metro a", x0, 0.045, bw, h);
+		CmdButton("Выход B здесь", "/metro b", x1, 0.045, bw, h);
+		CmdButton("Поворот здесь", "/metro via", x0, 0.097, bw, h);
+		CmdButton("Убрать точку", "/metro undo", x1, 0.097, bw, h);
+		m_EdMetroAuto = MkEdit(x0, 0.149, fw, h);
+		SetEdit(m_EdMetroAuto, "25");
+		CmdButton("Повороты сами, м", "/metro auto {metroauto}", x0 + fw + 0.005, 0.149, bw - fw - 0.005, h);
+		CmdButton("Стоп авто", "/metro auto 0", x1, 0.149, bw, h);
+		CmdButton("Черновик: инфо", "/metro info", x0, 0.201, bw, h);
+		CmdButton("Список линий", "/metro list", x1, 0.201, bw, h);
+		MkLabel("Глубина, м (пусто = обычная)", x0, 0.253, bw + 0.05, h);
+		m_EdDepth = MkEdit(x1 + 0.05, 0.253, bw - 0.05, h);
+		float tw = 0.115;
+		CmdButton("Построить", "/metro build {depth}", x0, 0.305, tw, h);
+		CmdButton("Под землёй", "/metro build under {depth}", x0 + tw + 0.005, 0.305, tw, h);
+		CmdButton("За картой", "/metro build zone {depth}", x0 + 2 * (tw + 0.005), 0.305, tw, h);
+		CmdButton("Пересоздать объекты", "/metro rebuild", x0, 0.357, bw, h);
+		CmdButton("Маршрут Чернарусь", "/metro preset", x1, 0.357, bw, h);
+		m_EdTp = MkEdit(x0, 0.409, bw, h);
+		SetEdit(m_EdTp, "a");
+		CmdButton("Телепорт (a, b, номер, x z)", "/metro tp {tp}", x1, 0.409, bw, h);
+
+		Box(x0, 0.49, 0.355, 0.43);
+		MkLabel("РЕЛЬСЫ НА ПОВЕРХНОСТИ", x0, 0.49, 0.355, 0.04);
+		CmdButton("Новый путь здесь", "/rail new", x0, 0.535, bw, h);
+		CmdButton("Точка здесь", "/rail add", x1, 0.535, bw, h);
+		CmdButton("Убрать точку", "/rail undo", x0, 0.587, bw, h);
+		CmdButton("Готово (сохранить)", "/rail done", x1, 0.587, bw, h);
+		CmdButton("Отменить черновик", "/rail cancel", x0, 0.639, bw, h);
+		CmdButton("Продлить ближайший", "/rail extend", x1, 0.639, bw, h);
+		m_EdRailAuto = MkEdit(x0, 0.691, fw, h);
+		SetEdit(m_EdRailAuto, "15");
+		CmdButton("Точки сами, м", "/rail auto {railauto}", x0 + fw + 0.005, 0.691, bw - fw - 0.005, h);
+		CmdButton("Стоп авто", "/rail auto 0", x1, 0.691, bw, h);
+		CmdButton("Выдать дрезину", "/rail take", x0, 0.743, bw, h);
+		CmdButton("Список путей", "/rail list", x1, 0.743, bw, h);
+		m_EdRailId = MkEdit(x0, 0.795, fw, h);
+		CmdButton("Удалить путь (пусто = ближ.)", "/rail del {railid}", x0 + fw + 0.005, 0.795, bw * 2 - fw, h);
+		CmdButton("Телепорт к пути №", "/rail tp {railid}", x0, 0.847, bw, h);
+		CmdButton("Перечитать настройки", "/rail reload", x1, 0.847, bw, h);
 
 		Load();
 		m_Init = true;
@@ -124,6 +184,62 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		TextWidget t = TextWidget.Cast(b.FindAnyWidget("Label"));
 		if (t)
 			t.SetText(text);
+	}
+
+	protected EditBoxWidget MkEdit(float x, float y, float w, float h)
+	{
+		return EditBoxWidget.Cast(Make("drezinavpp_edit.layout", x, y, w, h));
+	}
+
+	protected void SetEdit(EditBoxWidget e, string text)
+	{
+		if (e)
+			e.SetText(text);
+	}
+
+	protected string Val(EditBoxWidget e)
+	{
+		if (!e)
+			return "";
+		string t = e.GetText();
+		t.TrimInPlace();
+		return t;
+	}
+
+	protected ButtonWidget CmdButton(string text, string command, float x, float y, float w, float h)
+	{
+		ButtonWidget b = MkButton(text, x, y, w, h);
+		if (b)
+		{
+			m_CmdButtons.Insert(b);
+			m_CmdTexts.Insert(command);
+		}
+		return b;
+	}
+
+	// the command of a button with the values of the fields; "" = a needed field is empty
+	protected string CommandOf(int index)
+	{
+		string c = m_CmdTexts[index];
+		string metroAuto = Val(m_EdMetroAuto);
+		if (metroAuto == "")
+			metroAuto = "25";
+		string railAuto = Val(m_EdRailAuto);
+		if (railAuto == "")
+			railAuto = "15";
+		c.Replace("{metroauto}", metroAuto);
+		c.Replace("{railauto}", railAuto);
+		c.Replace("{depth}", Val(m_EdDepth));
+		c.Replace("{railid}", Val(m_EdRailId));
+		if (c.Contains("{tp}"))
+		{
+			string tp = Val(m_EdTp);
+			if (tp == "")
+				return "";
+			c.Replace("{tp}", tp);
+		}
+		c.TrimInPlace();
+		return c;
 	}
 
 	protected TextListboxWidget MkList(float x, float y, float w, float h)
@@ -465,6 +581,13 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 			}
 		}
 
+		if (DrezinaMetroMap.s_MsgVersion != m_MsgVer)
+		{
+			m_MsgVer = DrezinaMetroMap.s_MsgVersion;
+			if (DrezinaMetroMap.s_LastMsg != "")
+				Say(DrezinaMetroMap.s_LastMsg);
+		}
+
 		m_Redraw += timeslice;
 		if (m_Redraw > 1)
 		{
@@ -483,6 +606,19 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 	{
 		if (super.OnClick(w, x, y, button))
 			return true;
+		int cmdIndex = m_CmdButtons.Find(w);
+		if (cmdIndex >= 0)
+		{
+			string command = CommandOf(cmdIndex);
+			if (command == "")
+			{
+				Say("Заполните поле рядом с кнопкой");
+				return true;
+			}
+			DrezinaMetroMap.SendCommand(command);
+			Say("> " + command);
+			return true;
+		}
 		if (w == m_BtnLine)
 		{
 			m_HasFocus = false;

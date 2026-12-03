@@ -42,6 +42,19 @@ class DrezinaMetroMap
 	// растёт при каждом приходе данных метро с сервера: другой мод по нему видит, что пора перечитать
 	static int s_Version;
 
+	// последний ответ сервера админу (то, что приходит в чат «[Дрезина] ...»): окно Metro в VPP показывает его у себя
+	static string s_LastMsg;
+	static int s_MsgVersion;
+
+	// клиент: любая команда админа, как если бы её написали в чат ("/metro a", "/rail new" ...)
+	static void SendCommand(string text)
+	{
+		PlayerBase player = PlayerBase.Cast(GetGame().GetPlayer());
+		if (!player || text == "")
+			return;
+		GetGame().RPCSingleParam(player, DrezinaRPC.ADMIN_COMMAND, new Param1<string>(text), true);
+	}
+
 	// клиент: удалить линию (как /metro del <id>). Сервер проверяет права админа Drezina
 	// (admins.json / суперадмины VPP); после удаления всем клиентам приходят новые данные.
 	static void RequestDelete(int id)

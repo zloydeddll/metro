@@ -137,7 +137,11 @@ modded class PlayerBase
 			{
 				Param1<string> msg = new Param1<string>("");
 				if (ctx.Read(msg))
+				{
 					GetGame().Chat("[Дрезина] " + msg.param1, "colorImportant");
+					DrezinaMetroMap.s_LastMsg = msg.param1;
+					DrezinaMetroMap.s_MsgVersion++;
+				}
 				return;
 			}
 			if (!DrezinaTrackManager.Get().ClientOnRPC(rpc_type, ctx))
