@@ -31,6 +31,12 @@ for %%F in ("Drezina\data\textures\*.png") do (
 echo.
 echo DONE: !N! .paa files in Drezina\data\textures, failed: !BAD!
 echo DONE: !N! ok, !BAD! failed >> "%LOG%"
+rem the mod is already on P: (copied before converting): put the .paa there too
+if exist "P:\Drezina\data\textures\" (
+    copy /y "Drezina\data\textures\*.paa" "P:\Drezina\data\textures\" >nul
+    echo Copied the .paa to P:\Drezina\data\textures
+    echo copied to P:\Drezina\data\textures >> "%LOG%"
+)
 echo Log: %LOG%
 if not "%~1"=="nopause" pause
 exit /b 0
