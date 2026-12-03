@@ -171,7 +171,8 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 	}
 
 	// the text of a button is a separate label on top of it: text inside the button did not show in this window
-	protected ref map<ButtonWidget, TextWidget> m_BtnLabels = new map<ButtonWidget, TextWidget>();
+	protected ref array<Widget> m_LabelButtons = new array<Widget>();
+	protected ref array<Widget> m_ButtonLabels = new array<Widget>();
 
 	protected ButtonWidget MkButton(string text, float x, float y, float w, float h)
 	{
@@ -180,7 +181,10 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 			return null;
 		TextWidget label = TextWidget.Cast(Make("drezinavpp_btnlabel.layout", x, y, w, h));
 		if (label)
-			m_BtnLabels.Set(b, label);
+		{
+			m_LabelButtons.Insert(b);
+			m_ButtonLabels.Insert(label);
+		}
 		SetButtonText(b, text);
 		return b;
 	}
@@ -189,11 +193,15 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 	{
 		if (!b)
 			return;
-		TextWidget label;
-		if (m_BtnLabels.Find(b, label) && label)
+		int at = m_LabelButtons.Find(b);
+		if (at >= 0)
 		{
-			label.SetText(text);
-			return;
+			TextWidget label = TextWidget.Cast(m_ButtonLabels[at]);
+			if (label)
+			{
+				label.SetText(text);
+				return;
+			}
 		}
 		b.SetText(text);
 	}
