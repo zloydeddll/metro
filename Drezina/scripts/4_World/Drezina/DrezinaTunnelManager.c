@@ -82,6 +82,7 @@ class DrezinaTunnelManager
 				continue;
 			m_Tunnels.Set(t.Id, t);
 		}
+		MoveZoneOutOfMap();
 		RespawnAll();
 		Print("[Drezina] loaded tunnels: " + m_Tunnels.Count() + ", пересечений: " + m_Junctions.Count());
 		GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(Tick, 250, true);
@@ -285,6 +286,46 @@ class DrezinaTunnelManager
 	}
 
 	// Сдвиг для новой локации за картой: тоннели раскладываются друг за другом по Z.
+	// X of the location for lines «за картой»: never inside the map (MetroZoneX was made for Chernarus,
+	// 15360 m; on a bigger map, e.g. 20480 m, 17500 is inside it and the lines hung over the forest)
+	static float ZoneX()
+	{
+		float worldSize = 15360;
+		if (GetGame() && GetGame().GetWorld())
+			worldSize = GetGame().GetWorld().GetWorldSize();
+		return Math.Max(DrezinaSettings.Get().MetroZoneX, worldSize + 1500);
+	}
+
+	// lines built «за картой» inside the map (an older build, another map): all of them are moved together
+	// (their places relative to each other stay) behind the edge of the map
+	void MoveZoneOutOfMap()
+	{
+		float minX = 1000000;
+		bool any = false;
+		foreach (int id, DrezinaTunnelData t : m_Tunnels)
+		{
+			if (!t.Zone)
+				continue;
+			any = true;
+			foreach (vector p : t.Route)
+				minX = Math.Min(minX, p[0] + t.Offset[0]);
+		}
+		float target = ZoneX() + 40;
+		if (!any || minX >= target - 1)
+			return;
+		float shift = target - minX;
+		foreach (int id2, DrezinaTunnelData t2 : m_Tunnels)
+		{
+			if (!t2.Zone)
+				continue;
+			vector off = t2.Offset;
+			off[0] = off[0] + shift;
+			t2.Offset = off;
+		}
+		Save();
+		Print("[Drezina] линии «за картой» были внутри карты: сдвинуты на " + Math.Round(shift) + " м за край (X от " + Math.Round(target) + ")");
+	}
+
 	vector NextZoneOffset(array<vector> route)
 	{
 		DrezinaSettings st = DrezinaSettings.Get();
@@ -304,7 +345,7 @@ class DrezinaTunnelManager
 			minZ = Math.Min(minZ, q[2]);
 		}
 		// запас 40 м на станции и изгибы сплайна
-		return Vector(st.MetroZoneX + 40 - minX, 0, startZ + 40 - minZ);
+		return Vector(ZoneX() + 40 - minX, 0, startZ + 40 - minZ);
 	}
 
 	// Конец тоннеля: точка на оси, направление пути (A->B) и направление «внутрь тоннеля».
