@@ -106,9 +106,7 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		MkLabel("Глубина, м (пусто = обычная)", x0, 0.253, bw + 0.05, h);
 		m_EdDepth = MkEdit(x1 + 0.05, 0.253, bw - 0.05, h);
 		float tw = 0.115;
-		CmdButton("Построить", "/metro build {depth}", x0, 0.305, tw, h);
-		CmdButton("Под землёй", "/metro build under {depth}", x0 + tw + 0.005, 0.305, tw, h);
-		CmdButton("За картой", "/metro build zone {depth}", x0 + 2 * (tw + 0.005), 0.305, tw, h);
+		CmdButton("Построить под землёй", "/metro build {depth}", x0, 0.305, 3 * tw + 0.01, h);
 		CmdButton("Пересоздать объекты", "/metro rebuild", x0, 0.357, bw, h);
 		CmdButton("Маршрут Чернарусь", "/metro preset", x1, 0.357, bw, h);
 		m_EdTp = MkEdit(x0, 0.409, bw, h);

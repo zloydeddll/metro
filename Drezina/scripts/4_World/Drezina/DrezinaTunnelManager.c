@@ -82,7 +82,7 @@ class DrezinaTunnelManager
 				continue;
 			m_Tunnels.Set(t.Id, t);
 		}
-		MoveZoneOutOfMap();
+		ConvertZoneLines();
 		RespawnAll();
 		Print("[Drezina] loaded tunnels: " + m_Tunnels.Count() + ", пересечений: " + m_Junctions.Count());
 		GetGame().GetCallQueue(CALL_CATEGORY_GAMEPLAY).CallLater(Tick, 250, true);
@@ -296,35 +296,42 @@ class DrezinaTunnelManager
 		return Math.Max(DrezinaSettings.Get().MetroZoneX, worldSize + 1500);
 	}
 
-	// lines built «за картой» inside the map (an older build, another map): all of them are moved together
-	// (their places relative to each other stay) behind the edge of the map
-	void MoveZoneOutOfMap()
+	// The metro is only underground now: lines built earlier «за картой» (in the air) are moved under their
+	// routes, on the common level of the metro.
+	void ConvertZoneLines()
 	{
-		float minX = 1000000;
-		bool any = false;
+		DrezinaSettings st = DrezinaSettings.Get();
+		int converted = 0;
 		foreach (int id, DrezinaTunnelData t : m_Tunnels)
 		{
 			if (!t.Zone)
 				continue;
-			any = true;
-			foreach (vector p : t.Route)
-				minX = Math.Min(minX, p[0] + t.Offset[0]);
+			t.Zone = false;
+			t.Offset = vector.Zero;
+			float surface = MinSurfaceAlong(t.Route);
+			t.FloorY = Math.Max(surface - st.MetroDefaultDepth, st.MetroMinFloorY);
+			if (surface - t.FloorY < UNDER_MIN_COVER)
+				Print("[Drezina] !!! метро #" + t.Id + ": рельеф над трассой слишком низкий (" + Math.Round(surface) + " м), тоннель может выйти наружу — перестройте линию в другом месте");
+			converted++;
 		}
-		float target = ZoneX() + 40;
-		if (!any || minX >= target - 1)
+		if (converted == 0)
 			return;
-		float shift = target - minX;
+		float common = 100000;
 		foreach (int id2, DrezinaTunnelData t2 : m_Tunnels)
+			common = Math.Min(common, t2.FloorY);
+		foreach (int id3, DrezinaTunnelData t3 : m_Tunnels)
 		{
-			if (!t2.Zone)
-				continue;
-			vector off = t2.Offset;
-			off[0] = off[0] + shift;
-			t2.Offset = off;
+			m_Splines.Remove(t3.Id);
+			if (Math.AbsFloat(t3.FloorY - common) >= 0.05)
+				t3.FloorY = common;
+			SetTunnelFloor(t3, common);
 		}
 		Save();
-		Print("[Drezina] линии «за картой» были внутри карты: сдвинуты на " + Math.Round(shift) + " м за край (X от " + Math.Round(target) + ")");
+		Print("[Drezina] линий перенесено под землю (раньше были «за картой»): " + converted + ", общий пол метро " + Math.Round(common) + " м");
 	}
+
+	// the roof of a tunnel needs this much ground above the floor
+	static const float UNDER_MIN_COVER = 9.0;
 
 	vector NextZoneOffset(array<vector> route)
 	{
@@ -2012,26 +2019,17 @@ class DrezinaTunnelManager
 		t.FaceA = draft.FaceA;
 		t.FaceB = draft.FaceB;
 
-		float floorY = MinSurfaceAlong(route) - depth;
+		// the metro is only underground: the floor «depth» below the lowest ground over the route, but not
+		// below the sea (+ MetroMinFloorY); where the ground is too low for a roof, the line is not built
+		float surfaceMin = MinSurfaceAlong(route);
+		float floorY = Math.Max(surfaceMin - depth, st.MetroMinFloorY);
 		if (joinA > 0 || joinB > 0)
 			floorY = joinFloor;                    // на уровне линии, к которой подключаемся
-		bool canUnder = floorY >= st.MetroMinFloorY;
-
-		if (mode == "under" && !canUnder)
+		if (surfaceMin - floorY < UNDER_MIN_COVER)
 		{
-			DrezinaTrackManager.Notify(sender, "Под землёй нельзя: пол ушёл бы ниже уровня моря. Используйте /metro build zone");
+			DrezinaTrackManager.Notify(sender, "Здесь под землёй не поместится: самая низкая земля над трассой " + Math.Round(surfaceMin) + " м, тоннелю нужно хотя бы " + Math.Round(st.MetroMinFloorY + UNDER_MIN_COVER) + " м. Проведите линию выше (в обход низин и воды).");
 			return;
 		}
-
-		if ((joinA > 0 || joinB > 0) && mode != "zone")
-			mode = "under";
-		if (mode == "zone" || (mode == "auto" && !canUnder))
-		{
-			t.Zone = true;
-			t.Offset = NextZoneOffset(route);
-			t.FloorY = st.MetroZoneY;
-		}
-		else
 		{
 			t.Zone = false;
 			t.Offset = vector.Zero;
@@ -2183,12 +2181,12 @@ class DrezinaTunnelManager
 			float floorI = MinSurfaceAlong(ri) - depthI;
 			string modeI = "под землёй, пол на " + Math.Round(floorI) + " м";
 			if (floorI < DrezinaSettings.Get().MetroMinFloorY)
-				modeI = "под землёй нельзя (низко) — будет в локации за картой";
+				modeI = "здесь низко: под землёй может не поместиться";
 			DrezinaTrackManager.Notify(sender, "Длина " + Math.Round(MakeSpline(ri, vector.Zero, 0).GetLength()) + " м, точек " + ri.Count() + ", " + modeI);
 		}
 		else if (cmd == "build")
 		{
-			// /metro build [under|zone] [глубина]
+			// /metro build [глубина]   (only underground; the words under / zone are ignored)
 			string mode = "auto";
 			float depth = DrezinaSettings.Get().MetroDefaultDepth;
 			for (int i = 2; i < args.Count(); i++)
@@ -2284,7 +2282,7 @@ class DrezinaTunnelManager
 		}
 		else
 		{
-			DrezinaTrackManager.Notify(sender, "/metro a | via | auto <м> | undo | b | info | build [under|zone] [глубина] | preset | del [id] | list | tp a|b|<id>|<x> <z> | rebuild");
+			DrezinaTrackManager.Notify(sender, "/metro a | via | auto <м> | undo | b | info | build [глубина] | preset | del [id] | list | tp a|b|<id>|<x> <z> | rebuild");
 		}
 	}
 
