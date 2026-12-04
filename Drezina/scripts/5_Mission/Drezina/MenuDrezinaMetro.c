@@ -549,11 +549,53 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 
 	// ---------------------------------------------------------------- update / input
 
+
+	// ---- moving the window by its header (own dragging: the engine's drag left a ghost of the header)
+	protected bool m_WinDrag;
+	protected bool m_WinMouseWas;
+	protected int m_WinDragX;
+	protected int m_WinDragY;
+	protected float m_WinStartX;
+	protected float m_WinStartY;
+
+	protected void UpdateWindowDrag()
+	{
+		if (!M_SUB_WIDGET || !m_TitlePanel)
+			return;
+		bool down = (GetMouseState(MouseState.LEFT) & MB_PRESSED_MASK) != 0;
+		int mx;
+		int my;
+		GetMousePos(mx, my);
+		if (down && !m_WinMouseWas)
+		{
+			float hx;
+			float hy;
+			float hw;
+			float hh;
+			m_TitlePanel.GetScreenPos(hx, hy);
+			m_TitlePanel.GetScreenSize(hw, hh);
+			// the close button at the right end is not a handle
+			if (mx >= hx && mx <= hx + hw - 40 && my >= hy && my <= hy + hh)
+			{
+				m_WinDrag = true;
+				m_WinDragX = mx;
+				m_WinDragY = my;
+				M_SUB_WIDGET.GetPos(m_WinStartX, m_WinStartY);
+			}
+		}
+		if (!down)
+			m_WinDrag = false;
+		if (m_WinDrag)
+			M_SUB_WIDGET.SetPos(m_WinStartX + mx - m_WinDragX, m_WinStartY + my - m_WinDragY);
+		m_WinMouseWas = down;
+	}
+
 	override void OnUpdate(float timeslice)
 	{
 		super.OnUpdate(timeslice);
 		if (!m_Init || !IsSubMenuVisible())
 			return;
+		UpdateWindowDrag();
 
 		// new data from the server (a line built / deleted)
 		if (DrezinaMetroMap.s_Version != m_Ver)
