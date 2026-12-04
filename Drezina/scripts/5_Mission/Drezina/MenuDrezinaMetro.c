@@ -24,10 +24,10 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 	protected TextListboxWidget m_PointList;
 	protected TextWidget m_Info;
 	protected TextWidget m_Status;
-	protected ButtonWidget m_BtnLine;
-	protected ButtonWidget m_BtnAll;
-	protected ButtonWidget m_BtnReload;
-	protected ButtonWidget m_BtnDelete;
+	protected Widget m_BtnLine;
+	protected Widget m_BtnAll;
+	protected Widget m_BtnReload;
+	protected Widget m_BtnDelete;
 
 	protected ref array<ref DrezinaMetroLine> m_Lines = new array<ref DrezinaMetroLine>();
 	protected ref array<ref DrezinaMetroCross> m_Cross = new array<ref DrezinaMetroCross>();
@@ -174,11 +174,18 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 	protected ref array<Widget> m_LabelButtons = new array<Widget>();
 	protected ref array<Widget> m_ButtonLabels = new array<Widget>();
 
-	protected ButtonWidget MkButton(string text, float x, float y, float w, float h)
+	// kept as Widget: in this window ButtonWidget.Cast of the created button came back null (the buttons showed,
+	// but nothing was set on them), so nothing here depends on that cast
+	protected Widget MkButton(string text, float x, float y, float w, float h)
 	{
-		ButtonWidget b = ButtonWidget.Cast(Make("drezinavpp_button.layout", x, y, w, h));
+		Widget b = Make("drezinavpp_button.layout", x, y, w, h);
 		if (!b)
+		{
+			Print("[Drezina] VPP Metro: the button was not created: " + text);
 			return null;
+		}
+		if (!ButtonWidget.Cast(b) && m_LabelButtons.Count() == 0)
+			Print("[Drezina] VPP Metro: the button is a " + b.ClassName() + ", not a ButtonWidget");
 		// the same label as the headings of the window (those show), a little in from the left edge
 		TextWidget label = MkLabel("", x + 0.008, y, w - 0.01, h);
 		if (label)
@@ -194,7 +201,7 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		return b;
 	}
 
-	protected void SetButtonText(ButtonWidget b, string text)
+	protected void SetButtonText(Widget b, string text)
 	{
 		if (!b)
 			return;
@@ -203,12 +210,8 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		{
 			TextWidget label = TextWidget.Cast(m_ButtonLabels[at]);
 			if (label)
-			{
 				label.SetText(text);
-				return;
-			}
 		}
-		b.SetText(text);
 	}
 
 	protected EditBoxWidget MkEdit(float x, float y, float w, float h)
@@ -231,9 +234,9 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		return t;
 	}
 
-	protected ButtonWidget CmdButton(string text, string command, float x, float y, float w, float h)
+	protected Widget CmdButton(string text, string command, float x, float y, float w, float h)
 	{
-		ButtonWidget b = MkButton(text, x, y, w, h);
+		Widget b = MkButton(text, x, y, w, h);
 		if (b)
 		{
 			m_CmdButtons.Insert(b);
@@ -307,7 +310,7 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		string listsOk = "нет";
 		if (m_LineList && m_PointList)
 			listsOk = "есть";
-		Print("[Drezina] окно Metro: линий " + m_Lines.Count() + ", пересечений " + m_Cross.Count() + ", данных с сервера " + DrezinaTunnelManager.Get().m_ClientTunnels.Count() + ", списки " + listsOk + ", подписей кнопок " + m_ButtonLabels.Count() + " (v3)");
+		Print("[Drezina] окно Metro: линий " + m_Lines.Count() + ", пересечений " + m_Cross.Count() + ", данных с сервера " + DrezinaTunnelManager.Get().m_ClientTunnels.Count() + ", списки " + listsOk + ", подписей кнопок " + m_ButtonLabels.Count() + " (v4)");
 		if (m_Lines.Count() > 0)
 			Say("Линий: " + m_Lines.Count() + ", пересечений: " + m_Cross.Count());
 		FillLines();
