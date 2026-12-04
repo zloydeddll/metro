@@ -179,11 +179,16 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		ButtonWidget b = ButtonWidget.Cast(Make("drezinavpp_button.layout", x, y, w, h));
 		if (!b)
 			return null;
-		TextWidget label = TextWidget.Cast(Make("drezinavpp_btnlabel.layout", x, y, w, h));
+		// the same label as the headings of the window (those show), a little in from the left edge
+		TextWidget label = MkLabel("", x + 0.008, y, w - 0.01, h);
 		if (label)
 		{
 			m_LabelButtons.Insert(b);
 			m_ButtonLabels.Insert(label);
+		}
+		else
+		{
+			Print("[Drezina] VPP Metro: no caption label for the button " + text);
 		}
 		SetButtonText(b, text);
 		return b;
@@ -302,7 +307,7 @@ class MenuDrezinaMetro extends AdminHudSubMenu
 		string listsOk = "нет";
 		if (m_LineList && m_PointList)
 			listsOk = "есть";
-		Print("[Drezina] окно Metro: линий " + m_Lines.Count() + ", пересечений " + m_Cross.Count() + ", данных с сервера " + DrezinaTunnelManager.Get().m_ClientTunnels.Count() + ", списки " + listsOk);
+		Print("[Drezina] окно Metro: линий " + m_Lines.Count() + ", пересечений " + m_Cross.Count() + ", данных с сервера " + DrezinaTunnelManager.Get().m_ClientTunnels.Count() + ", списки " + listsOk + ", подписей кнопок " + m_ButtonLabels.Count() + " (v3)");
 		if (m_Lines.Count() > 0)
 			Say("Линий: " + m_Lines.Count() + ", пересечений: " + m_Cross.Count());
 		FillLines();
